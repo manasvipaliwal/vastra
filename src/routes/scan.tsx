@@ -1,49 +1,53 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+"use client";
+
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Upload, Camera, X, Loader2, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
-import { scanFashionImage } from "@/lib/backend-client";
+import { ApiError } from "@/components/ApiError";
+import { getRecommendations, scanFashionImage, type Product } from "@/lib/backend-client";
 
-export const Route = createFileRoute("/scan")({
-  head: () => ({ meta: [{ title: "AI Scan · VastraAI" }] }),
-  component: Scan,
-});
-
-function Scan() {
-  const nav = useNavigate();
+export default function Scan() {
+  const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [verdict, setVerdict] = useState<{ status: string; reason?: string; analysis?: unknown } | null>(null);
+  const [apiError, setApiError] = useState<unknown>(null);
 
   function pick(file: File) {
     if (!file.type.startsWith("image/")) { toast.error("Please choose an image file."); return; }
     if (file.size > 7 * 1024 * 1024) { toast.error("Image too large (max 7MB)."); return; }
     const reader = new FileReader();
-    reader.onload = () => { setPreview(reader.result as string); setVerdict(null); };
+    reader.onload = () => { setPreview(reader.result as string); setVerdict(null); setApiError(null); };
     reader.readAsDataURL(file);
   }
 
   async function scan() {
     if (!preview) return;
-    setBusy(true); setVerdict(null);
+    setBusy(true); setVerdict(null); setApiError(null);
     try {
       const r = await scanFashionImage(preview);
       setVerdict(r);
       if (r.status === "valid") {
         sessionStorage.setItem("vastra:scan", "1");
         sessionStorage.setItem("vastra:scan-analysis", JSON.stringify(r.analysis));
-        toast.success("Scan complete · routing to analysis");
-        setTimeout(() => nav({ to: "/manual" }), 700);
+        const storedProfile = JSON.parse(localStorage.getItem("vastra:profile") ?? "{}");
+        const fullProfile = { ...storedProfile, scanAnalysis: r.analysis };
+        const products = await getRecommendations(fullProfile, 12);
+        sessionStorage.setItem("vastra:recommendations", JSON.stringify(products satisfies Product[]));
+        toast.success("Scan complete. Recommendations ready.");
+        router.push("/dashboard");
       } else if (r.status === "invalid") {
         toast.error("Invalid image. Please upload a clear single-person fashion photo.");
       } else {
         toast.error("Image unclear. Please upload a clearer photo.");
       }
     } catch (e: any) {
+      setApiError(e);
       toast.error(e?.message ?? "Scan failed");
     } finally { setBusy(false); }
   }
@@ -65,7 +69,7 @@ function Scan() {
               {preview ? (
                 <>
                   <img src={preview} alt="Preview" className="w-full h-full object-cover" />
-                  <button onClick={(e) => { e.stopPropagation(); setPreview(null); setVerdict(null); }} className="absolute top-4 right-4 glass p-2 rounded-full"><X className="w-4 h-4" /></button>
+                  <button onClick={(e) => { e.stopPropagation(); setPreview(null); setVerdict(null); setApiError(null); }} className="absolute top-4 right-4 glass p-2 rounded-full"><X className="w-4 h-4" /></button>
                 </>
               ) : (
                 <div className="text-center px-8">
@@ -94,7 +98,15 @@ function Scan() {
               </ul>
             </div>
 
-            {verdict && (
+            {busy && (
+              <div className="rounded-3xl bg-card border p-6 text-sm text-muted-foreground">
+                Waiting for backend scan and recommendations...
+              </div>
+            )}
+
+            {apiError && !busy ? <ApiError error={apiError} onRetry={scan} /> : null}
+
+            {verdict && !busy && !apiError && (
               <div className={`rounded-3xl border p-6 ${verdict.status === "valid" ? "bg-secondary" : "bg-destructive/10 border-destructive/30"}`}>
                 <div className="flex items-center gap-2 font-medium">
                   {verdict.status === "valid"

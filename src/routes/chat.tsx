@@ -1,16 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router";
+"use client";
+
 import { useState, useRef, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Send, Sparkles } from "lucide-react";
-import { useServerFn } from "@tanstack/react-start";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
+import { ApiError } from "@/components/ApiError";
 import { chatAssistant } from "@/lib/ai.functions";
-
-export const Route = createFileRoute("/chat")({
-  head: () => ({ meta: [{ title: "Chat · VastraAI" }] }),
-  component: Chat,
-});
 
 type Msg = { role: "user" | "assistant"; content: string };
 
@@ -21,13 +17,14 @@ const QUICK = [
   "Streetwear for tall slim build",
 ];
 
-function Chat() {
-  const send = useServerFn(chatAssistant);
+export default function Chat() {
   const [msgs, setMsgs] = useState<Msg[]>([
     { role: "assistant", content: "Hello, I'm your VastraAI stylist. Ask me anything — outfits, occasions, fabrics, palettes." },
   ]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [apiError, setApiError] = useState<unknown>(null);
+  const [lastQuestion, setLastQuestion] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs, busy]);
 
@@ -35,15 +32,17 @@ function Chat() {
     const content = (text ?? input).trim();
     if (!content || busy) return;
     setInput("");
+    setApiError(null);
+    setLastQuestion(content);
     const next = [...msgs, { role: "user" as const, content }];
     setMsgs(next);
     setBusy(true);
     try {
       const profile = JSON.parse(localStorage.getItem("vastra:profile") ?? "{}");
-      const { reply } = await send({ data: { messages: next, profile } });
+      const { reply } = await chatAssistant({ messages: next, profile });
       setMsgs(m => [...m, { role: "assistant", content: reply }]);
     } catch (e: any) {
-      setMsgs(m => [...m, { role: "assistant", content: "Sorry, I couldn't reach the studio. Please try again." }]);
+      setApiError(e);
     } finally { setBusy(false); }
   }
 
@@ -62,7 +61,8 @@ function Chat() {
                 </div>
               </motion.div>
             ))}
-            {busy && <div className="text-sm text-muted-foreground">Stylist is composing…</div>}
+            {busy && <div className="text-sm text-muted-foreground">Waiting for backend chat response...</div>}
+            {apiError && !busy ? <ApiError error={apiError} onRetry={() => ask(lastQuestion)} /> : null}
             <div ref={endRef} />
           </div>
 

@@ -10,16 +10,19 @@ type Props = {
 };
 
 function isSafe(url?: string | null): url is string {
-  return !!url && typeof url === "string" && url.startsWith("https://");
+  return !!url && typeof url === "string" && /^https?:\/\//i.test(url);
 }
 
 export function ProductImage({ src, alt, className, loading = "lazy" }: Props) {
-  const initial = isSafe(src) ? src : placeholderFashion;
+  const placeholder = typeof placeholderFashion === "string" ? placeholderFashion : placeholderFashion.src;
+  const initial = isSafe(src) ? src : placeholder;
   const [current, setCurrent] = useState<string>(initial);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    setCurrent(isSafe(src) ? src : placeholderFashion);
+    const imageUrl = isSafe(src) ? src : "";
+    console.log("Product image URL:", imageUrl);
+    setCurrent(imageUrl || placeholder);
     setLoaded(false);
   }, [src]);
 
@@ -32,8 +35,8 @@ export function ProductImage({ src, alt, className, loading = "lazy" }: Props) {
         loading={loading}
         onLoad={() => setLoaded(true)}
         onError={() => {
-          if (current !== placeholderFashion) {
-            setCurrent(placeholderFashion);
+          if (current !== placeholder) {
+            setCurrent(placeholder);
           } else {
             setLoaded(true);
           }

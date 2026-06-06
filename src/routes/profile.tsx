@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+"use client";
+
 import { useEffect, useState } from "react";
 import { Heart, ExternalLink } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -6,12 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
 import { ProductImage } from "@/components/ProductImage";
 
-export const Route = createFileRoute("/profile")({
-  head: () => ({ meta: [{ title: "Profile · VastraAI" }] }),
-  component: ProfilePage,
-});
-
-function ProfilePage() {
+export default function ProfilePage() {
   const { user, isGuest } = useAuth();
   const [favs, setFavs] = useState<any[]>([]);
   const [profile, setProfile] = useState<Record<string, string>>({});

@@ -1,17 +1,13 @@
-import { createFileRoute } from "@tanstack/react-router";
+"use client";
+
 import { useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 
-export const Route = createFileRoute("/wardrobe")({
-  head: () => ({ meta: [{ title: "Wardrobe · VastraAI" }] }),
-  component: Wardrobe,
-});
-
 type Item = { id: string; image: string; label: string };
 
-function Wardrobe() {
+export default function Wardrobe() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<Item[]>(() => {
     if (typeof window === "undefined") return [];
@@ -25,13 +21,6 @@ function Wardrobe() {
     r.onload = () => persist([{ id: crypto.randomUUID(), image: r.result as string, label: f.name.split(".")[0] }, ...items]);
     r.readAsDataURL(f);
   }
-
-  const combos = [
-    { title: "Workwear capsule", desc: "Linen shirt + tailored trousers + loafers" },
-    { title: "Weekend ease", desc: "Oversized tee + relaxed denim + white sneakers" },
-    { title: "Date night", desc: "Silk slip dress + slim heel + minimal gold" },
-    { title: "Festive evening", desc: "Embroidered kurta + churidar + juttis" },
-  ];
 
   return (
     <AppShell>
@@ -64,18 +53,6 @@ function Wardrobe() {
             ))}
           </div>
         )}
-
-        <section>
-          <h2 className="font-display text-3xl mb-6">Outfit combination ideas</h2>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {combos.map(c => (
-              <div key={c.title} className="rounded-2xl border bg-card p-6 hover-lift">
-                <div className="font-display text-xl">{c.title}</div>
-                <p className="text-sm text-muted-foreground mt-2">{c.desc}</p>
-              </div>
-            ))}
-          </div>
-        </section>
       </div>
     </AppShell>
   );

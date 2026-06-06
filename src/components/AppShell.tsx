@@ -1,4 +1,7 @@
-import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { LayoutDashboard, Camera, ListChecks, MessageCircleHeart, Sparkles, User2, Shirt, LogOut, Menu } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useAuth } from "@/lib/auth";
@@ -17,8 +20,8 @@ const nav = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, isGuest, signOut } = useAuth();
-  const loc = useLocation();
-  const nav2 = useNavigate();
+  const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
 
   return (
@@ -29,7 +32,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         open ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
       )}>
         <div className="flex flex-col h-full p-6">
-          <Link to="/dashboard" className="flex items-center gap-2 mb-10" onClick={() => setOpen(false)}>
+          <Link href="/dashboard" className="flex items-center gap-2 mb-10" onClick={() => setOpen(false)}>
             <div className="w-9 h-9 rounded-full gradient-luxe flex items-center justify-center font-display text-lg">V</div>
             <div>
               <div className="font-display text-2xl tracking-wide">VastraAI</div>
@@ -38,9 +41,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
           <nav className="flex-1 space-y-1">
             {nav.map(({ to, label, Icon }) => {
-              const active = loc.pathname === to;
+              const active = pathname === to;
               return (
-                <Link key={to} to={to} onClick={() => setOpen(false)}
+                <Link key={to} href={to} onClick={() => setOpen(false)}
                   className={cn(
                     "flex items-center gap-3 px-4 py-3 rounded-xl text-sm transition-all",
                     active ? "bg-foreground text-background shadow-soft" : "hover:bg-secondary",
@@ -54,7 +57,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="text-xs text-muted-foreground mb-2 truncate">
               {isGuest ? "Guest mode" : user?.email}
             </div>
-            <Button variant="ghost" size="sm" className="w-full justify-start" onClick={async () => { await signOut(); nav2({ to: "/" }); }}>
+            <Button variant="ghost" size="sm" className="w-full justify-start" onClick={async () => { await signOut(); router.push("/"); }}>
               <LogOut className="w-4 h-4 mr-2" />Sign out
             </Button>
           </div>
@@ -63,7 +66,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Mobile topbar */}
       <div className="lg:hidden fixed top-0 inset-x-0 z-30 glass border-b flex items-center justify-between px-4 h-14">
-        <Link to="/dashboard" className="font-display text-xl">VastraAI</Link>
+        <Link href="/dashboard" className="font-display text-xl">VastraAI</Link>
         <button onClick={() => setOpen(o => !o)} className="p-2 rounded-lg hover:bg-secondary"><Menu className="w-5 h-5" /></button>
       </div>
 

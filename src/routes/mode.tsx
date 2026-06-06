@@ -1,14 +1,11 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+"use client";
+
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { Camera, ListChecks, ArrowRight } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 
-export const Route = createFileRoute("/mode")({
-  head: () => ({ meta: [{ title: "Choose mode · VastraAI" }] }),
-  component: Mode,
-});
-
-function Mode() {
+export default function Mode() {
   return (
     <AppShell>
       <div className="max-w-6xl mx-auto px-6 py-12 lg:py-20">
@@ -24,7 +21,7 @@ function Mode() {
             { to: "/manual", Icon: ListChecks, title: "Manual Preference Mode", desc: "Enter your preferences manually for fully tailored recommendations.", img: "https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?w=900&q=80" },
           ].map(({ to, Icon, title, desc, img }, i) => (
             <motion.div key={to} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * .1 }}>
-              <Link to={to} className="group block rounded-3xl overflow-hidden border bg-card hover-lift">
+              <Link href={to} className="group block rounded-3xl overflow-hidden border bg-card hover-lift">
                 <div className="relative aspect-[4/3] overflow-hidden">
                   <img src={img} alt={title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
                   <div className="absolute inset-0 bg-gradient-to-t from-foreground/40 via-transparent to-transparent" />

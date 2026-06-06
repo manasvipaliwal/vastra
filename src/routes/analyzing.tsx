@@ -1,29 +1,40 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+"use client";
+
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { AppShell } from "@/components/AppShell";
+import { ApiError } from "@/components/ApiError";
+import { Button } from "@/components/ui/button";
+import { getMissingRecommendationFields, getRecommendations, INCOMPLETE_PREFERENCES_MESSAGE, type Product } from "@/lib/backend-client";
 
-export const Route = createFileRoute("/analyzing")({
-  head: () => ({ meta: [{ title: "Analyzing · VastraAI" }] }),
-  component: Analyzing,
-});
+export default function Analyzing() {
+  const router = useRouter();
+  const [apiError, setApiError] = useState<unknown>(null);
+  const [preferenceError, setPreferenceError] = useState<string | null>(null);
 
-const lines = [
-  "Reading your silhouette…",
-  "Mapping season & weather…",
-  "Curating fabric palette…",
-  "Sourcing premium picks…",
-  "Composing your dashboard…",
-];
+  async function loadRecommendations() {
+    setApiError(null);
+    setPreferenceError(null);
+    try {
+      const profile = JSON.parse(localStorage.getItem("vastra:profile") ?? "{}");
+      const scan = sessionStorage.getItem("vastra:scan-analysis");
+      const fullProfile = scan ? { ...profile, scanAnalysis: JSON.parse(scan) } : profile;
+      if (getMissingRecommendationFields(fullProfile).length > 0) {
+        setPreferenceError(INCOMPLETE_PREFERENCES_MESSAGE);
+        return;
+      }
+      const products = await getRecommendations(fullProfile, 12);
+      sessionStorage.setItem("vastra:recommendations", JSON.stringify(products satisfies Product[]));
+      router.push("/dashboard");
+    } catch (error) {
+      setApiError(error);
+    }
+  }
 
-function Analyzing() {
-  const nav = useNavigate();
-  const [idx, setIdx] = useState(0);
   useEffect(() => {
-    const t = setInterval(() => setIdx(i => Math.min(i + 1, lines.length - 1)), 700);
-    const go = setTimeout(() => nav({ to: "/dashboard" }), 4000);
-    return () => { clearInterval(t); clearTimeout(go); };
-  }, [nav]);
+    void loadRecommendations();
+  }, []);
 
   return (
     <AppShell>
@@ -34,10 +45,15 @@ function Analyzing() {
             <motion.div className="absolute inset-3 rounded-full bg-background" />
             <motion.div className="absolute inset-6 rounded-full gradient-luxe opacity-50" animate={{ scale: [1, .8, 1] }} transition={{ duration: 2, repeat: Infinity }} />
           </div>
-          <h1 className="font-display text-4xl mb-3">Analyzing your fashion profile…</h1>
-          <motion.p key={idx} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="text-muted-foreground">
-            {lines[idx]}
-          </motion.p>
+          <h1 className="font-display text-4xl mb-3">Analyzing your fashion profile...</h1>
+          {!apiError && !preferenceError && <p className="text-muted-foreground">Waiting for backend recommendations...</p>}
+          {preferenceError ? (
+            <div className="mt-6 rounded-3xl border bg-card p-6">
+              <p className="text-muted-foreground">{preferenceError}</p>
+              <Button onClick={loadRecommendations} className="mt-5 rounded-full bg-foreground text-background hover:opacity-90">Retry</Button>
+            </div>
+          ) : null}
+          {apiError ? <div className="mt-6"><ApiError error={apiError} onRetry={loadRecommendations} /></div> : null}
         </div>
       </div>
     </AppShell>

@@ -1,4 +1,6 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+"use client";
+
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, ArrowRight } from "lucide-react";
@@ -6,11 +8,6 @@ import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-
-export const Route = createFileRoute("/manual")({
-  head: () => ({ meta: [{ title: "Preferences · VastraAI" }] }),
-  component: Manual,
-});
 
 type Profile = Record<string, any>;
 const STEPS: { title: string; fields: { key: string; label: string; type?: string; options?: string[] }[] }[] = [
@@ -41,8 +38,8 @@ const STEPS: { title: string; fields: { key: string; label: string; type?: strin
 const SS_KEY = "vastra:onboarding";
 const SS_STEP = "vastra:onboarding-step";
 
-function Manual() {
-  const nav = useNavigate();
+export default function Manual() {
+  const router = useRouter();
   // Always initialize with stable empty defaults to avoid SSR hydration
   // mismatches and controlled/uncontrolled warnings. Hydrate from storage
   // in an effect after mount.
@@ -95,7 +92,7 @@ function Manual() {
       sessionStorage.removeItem(SS_KEY);
       sessionStorage.removeItem(SS_STEP);
       sessionStorage.removeItem("vastra:scan-analysis");
-      nav({ to: "/analyzing" });
+      router.push("/analyzing");
     } else setStep(step + 1);
   }
 

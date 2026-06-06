@@ -1,6 +1,16 @@
-import { fashionImageFor } from "./fashion-images";
+const API_BASE = process.env.NEXT_PUBLIC_VASTRA_API_URL ?? "http://127.0.0.1:8000";
 
-const API_BASE = import.meta.env.VITE_VASTRA_API_URL ?? "http://127.0.0.1:8000";
+export class ApiError extends Error {
+  status?: number;
+  url: string;
+
+  constructor(message: string, url: string, status?: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.url = url;
+  }
+}
 
 type ScanAnalysis = {
   style: string;
@@ -15,9 +25,29 @@ type BackendProduct = {
   title: string;
   brand: string;
   price: number;
-  image: string;
+  image?: string;
+  image_url?: string;
+  imageUrl?: string;
+  thumbnail?: string;
+  product_image?: string;
+  productImage?: string;
   product_url: string;
   category: string;
+};
+
+export const INCOMPLETE_PREFERENCES_MESSAGE = "Please complete your preferences before getting recommendations.";
+
+type RecommendationPayload = {
+  gender: string;
+  age: number;
+  body_type: string;
+  occasion: string;
+  weather: string;
+  style: string;
+  color_preference: string;
+  ethnic_or_western: "ethnic" | "western" | "fusion";
+  formality: "casual" | "smart casual" | "semi-formal" | "formal" | "festive";
+  scan_analysis?: ScanAnalysis;
 };
 
 export type Product = {
@@ -34,76 +64,145 @@ export type Product = {
   image_url: string;
 };
 
-const RETAILER_HOSTS = [
-  "myntra.com",
-  "ajio.com",
-  "nykaafashion.com",
-  "zara.com",
-  "hm.com",
-  "amazon.in",
-  "google.com",
-];
-
-function text(value: unknown, fallback: string) {
+function text(value: unknown) {
   const normalized = String(value ?? "").trim();
-  return normalized || fallback;
+  return normalized;
 }
 
-function formalityFor(style: string, occasion: string) {
-  const combined = `${style} ${occasion}`;
-  if (/wedding|festive/i.test(combined)) return "festive";
-  if (/formal|office|business|work/i.test(combined)) return "formal";
-  if (/date|party/i.test(combined)) return "smart casual";
-  return "casual";
+function normalizedText(value: unknown) {
+  return text(value).toLowerCase();
 }
 
-function clothingFamily(style: string, occasion: string) {
-  const combined = `${style} ${occasion}`.toLowerCase();
-  if (/(ethnic|festive|wedding|traditional|saree|kurta|lehenga)/.test(combined)) {
-    return "ethnic";
+function firstText(...values: unknown[]) {
+  for (const value of values) {
+    const normalized = normalizedText(value);
+    if (normalized) return normalized;
   }
+  return "";
+}
+
+function genderForBackend(value: unknown) {
+  const gender = normalizedText(value);
+  if (gender === "women" || gender === "woman") return "female";
+  if (gender === "men" || gender === "man") return "male";
+  return gender;
+}
+
+async function request(url: string, init?: RequestInit) {
+  console.log("Request:", url);
+  try {
+    const response = await fetch(url, init);
+    console.log("Response:", response);
+    if (!response.ok) {
+      const message = await response.text();
+      throw new ApiError(message || response.statusText, url, response.status);
+    }
+    return response;
+  } catch (error) {
+    const apiError = error instanceof ApiError
+      ? error
+      : new ApiError(error instanceof Error ? error.message : String(error), url);
+    console.error("API Error:", apiError);
+    throw apiError;
+  }
+}
+
+function occasionForBackend(value: unknown) {
+  const occasion = normalizedText(value);
+  if (["daily", "travel", "date", "party"].includes(occasion)) return "casual";
+  if (["office", "formal", "business", "work"].includes(occasion)) return "formal";
+  if (["wedding", "festive"].includes(occasion)) return "festive";
+  if (["workout", "gym"].includes(occasion)) return "workout";
+  return occasion;
+}
+
+function weatherForBackend(value: unknown) {
+  const weather = normalizedText(value);
+  if (["hot", "warm", "humid"].includes(weather)) return "summer";
+  if (["cool", "cold"].includes(weather)) return "winter";
+  if (["rainy", "monsoon"].includes(weather)) return "monsoon";
+  if (["mild", "spring", "autumn"].includes(weather)) return weather;
+  return weather;
+}
+
+function styleForBackend(value: unknown) {
+  const style = normalizedText(value);
+  if (["minimal", "luxury", "editorial"].includes(style)) return "modern";
+  if (style === "streetwear") return "street";
+  if (style === "bohemian") return "boho";
+  return style;
+}
+
+function clothingFamilyForBackend(style: string, occasion: string): RecommendationPayload["ethnic_or_western"] {
+  const combined = `${style} ${occasion}`.toLowerCase();
+  if (/(ethnic|festive|wedding|traditional|saree|kurta|lehenga)/.test(combined)) return "ethnic";
   if (/(fusion|indo)/.test(combined)) return "fusion";
   return "western";
 }
 
-function toBackendProfile(profile: Record<string, any>) {
+function formalityForBackend(style: string, occasion: string): RecommendationPayload["formality"] {
+  const combined = `${style} ${occasion}`.toLowerCase();
+  if (/(wedding|festive)/.test(combined)) return "festive";
+  if (/(formal|office|business|work)/.test(combined)) return "formal";
+  if (/(date|party|street)/.test(combined)) return "smart casual";
+  return "casual";
+}
+
+export function toRecommendationPayload(profile: Record<string, any>): RecommendationPayload {
   const scan = profile.scanAnalysis as ScanAnalysis | undefined;
-  const occasion = text(profile.occasion ?? scan?.occasion, "Daily");
-  const style = text(profile.style ?? scan?.style, "Casual");
+  const occasion = occasionForBackend(profile.occasion ?? scan?.occasion);
+  const style = styleForBackend(profile.style ?? scan?.style);
   return {
-    gender: text(profile.gender, "Unisex"),
-    age: Number.parseInt(text(profile.age, "25"), 10) || 25,
-    body_type: text(profile.bodyType, "Balanced"),
+    gender: genderForBackend(profile.gender),
+    age: Number.parseInt(text(profile.age), 10) || 0,
+    body_type: firstText(profile.body_type, profile.bodyType),
     occasion,
-    weather: text(profile.weather, "Mild"),
+    weather: weatherForBackend(profile.weather ?? profile.season),
     style,
-    color_preference: scan?.colors?.length
-      ? scan.colors.join(", ")
-      : text(profile.skinTone, "neutral colors"),
-    ethnic_or_western: clothingFamily(style, occasion),
-    formality: formalityFor(style, occasion),
-    scan_analysis: scan,
+    color_preference: firstText(
+      profile.color_preference,
+      profile.colorPreference,
+      profile.favoriteColor,
+      profile.preferredColor,
+      scan?.colors?.[0],
+      profile.skinTone,
+    ),
+    ethnic_or_western: clothingFamilyForBackend(style, occasion),
+    formality: formalityForBackend(style, occasion),
+    ...(scan ? { scan_analysis: scan } : {}),
   };
 }
 
-function safeImage(product: BackendProduct, index: number) {
-  if (
-    !product.id.startsWith("fallback-") &&
-    product.image &&
-    product.image.startsWith("https://") &&
-    !product.image.includes("source.unsplash.com")
-  ) {
-    return product.image;
-  }
-  return fashionImageFor({ category: product.category, name: product.title, index });
+export function getMissingRecommendationFields(profile: Record<string, any>) {
+  const payload = toRecommendationPayload(profile);
+  const requiredFields: Array<keyof RecommendationPayload> = [
+    "gender",
+    "age",
+    "body_type",
+    "occasion",
+    "weather",
+    "style",
+    "color_preference",
+  ];
+  return requiredFields.filter((key) => {
+    if (key === "age") return !payload.age || payload.age <= 0;
+    return !payload[key];
+  });
+}
+
+function safeImage(product: BackendProduct) {
+  return text(
+    product.image
+    ?? product.image_url
+    ?? product.imageUrl
+    ?? product.thumbnail
+    ?? product.product_image
+    ?? product.productImage,
+  );
 }
 
 function safeProductUrl(product: BackendProduct) {
-  try {
-    const url = new URL(product.product_url);
-    if (RETAILER_HOSTS.some(host => url.hostname.includes(host))) return url.toString();
-  } catch {}
-  return `https://www.google.com/search?tbm=shop&q=${encodeURIComponent(`${product.title} ${product.brand} buy online India`)}`;
+  return product.product_url || "";
 }
 
 function formatPrice(price: number) {
@@ -112,53 +211,6 @@ function formatPrice(price: number) {
     currency: "INR",
     maximumFractionDigits: 0,
   }).format(price || 0);
-}
-
-function localProducts(payload: ReturnType<typeof toBackendProfile>, count: number): Product[] {
-  const isEthnic = /ethnic|fusion/i.test(payload.ethnic_or_western);
-  const isFormal = /formal|office|business|work/i.test(`${payload.formality} ${payload.occasion}`);
-  const isFestive = /festive|wedding|party/i.test(`${payload.formality} ${payload.occasion}`);
-  const base = isEthnic
-    ? [
-        ["kurta", "Textured cotton kurta", 1899, "Myntra"],
-        ["saree", "Contemporary drape saree", 3499, "Nykaa Fashion"],
-        ["kurta", "Straight-fit kurta set", 2299, "AJIO"],
-        ["lehenga", "Light festive lehenga set", 5499, "Myntra"],
-      ]
-    : isFormal
-      ? [
-          ["blazer", "Tailored single-breasted blazer", 3999, "Zara"],
-          ["shirt", "Crisp relaxed-fit shirt", 1499, "H&M"],
-          ["trousers", "High-waist tailored trousers", 1999, "Myntra"],
-          ["dress", "Minimal workday midi dress", 2799, "AJIO"],
-        ]
-      : [
-          ["shirt", "Easy linen overshirt", 1799, "H&M"],
-          ["jeans", "Clean straight-leg denim", 2299, "Myntra"],
-          ["dress", "Soft day-out midi dress", 2499, "AJIO"],
-          ["coord", "Relaxed co-ord set", 2999, "Nykaa Fashion"],
-        ];
-  const accent = isFestive
-    ? [["kurta", "Embroidered festive layer", 3299, "Myntra"]]
-    : [["jacket", "Lightweight layering jacket", 2599, "Amazon India"]];
-  const pool = [...base, ...accent, ...base, ...accent];
-
-  return pool.slice(0, count).map(([category, name, price, store], index) => {
-    const query = `${name} ${payload.gender} ${payload.occasion}`;
-    return {
-      id: `local-${category}-${index}`,
-      name: String(name),
-      category: String(category),
-      description: `${name} selected for ${payload.occasion} in a ${payload.style} style.`,
-      price: formatPrice(Number(price)),
-      color: payload.color_preference,
-      fabric: isFestive ? "Festive weave" : isFormal ? "Structured blend" : "Breathable cotton blend",
-      occasion: payload.occasion,
-      store: String(store),
-      buy_url: `https://www.google.com/search?tbm=shop&q=${encodeURIComponent(`${query} buy online India`)}`,
-      image_url: fashionImageFor({ category: String(category), name: String(name), query, index }),
-    };
-  });
 }
 
 function dataUrlToUpload(dataUrl: string) {
@@ -174,8 +226,8 @@ export async function scanFashionImage(dataUrl: string) {
   const { blob, mime } = dataUrlToUpload(dataUrl);
   const form = new FormData();
   form.append("file", blob, `scan.${mime.split("/")[1] ?? "jpg"}`);
-  const res = await fetch(`${API_BASE}/scan`, { method: "POST", body: form });
-  if (!res.ok) throw new Error(await res.text());
+  const url = `${API_BASE}/scan`;
+  const res = await request(url, { method: "POST", body: form });
   const analysis = (await res.json()) as ScanAnalysis;
   return {
     status: "valid",
@@ -185,31 +237,28 @@ export async function scanFashionImage(dataUrl: string) {
 }
 
 export async function getRecommendations(profile: Record<string, any>, count = 12) {
-  const payload = toBackendProfile(profile);
-  try {
-    const res = await fetch(`${API_BASE}/recommend`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(await res.text());
-    const parsed = (await res.json()) as { products: BackendProduct[] };
-    const products = parsed.products.slice(0, count).map((product, index): Product => ({
-      id: product.id,
-      name: product.title,
-      category: product.category,
-      description: `${product.title} selected for ${payload.occasion} in a ${payload.style} style.`,
-      price: formatPrice(product.price),
-      color: payload.color_preference,
-      fabric: "Curated fabric",
-      occasion: payload.occasion,
-      store: product.brand,
-      buy_url: safeProductUrl(product),
-      image_url: safeImage(product, index),
-    }));
-    return products.length ? products : localProducts(payload, count);
-  } catch (error) {
-    console.warn("Using local VastraAI recommendations", error);
-    return localProducts(payload, count);
+  const url = `${API_BASE}/recommend`;
+  const payload = toRecommendationPayload(profile);
+  if (getMissingRecommendationFields(profile).length > 0) {
+    throw new ApiError(INCOMPLETE_PREFERENCES_MESSAGE, url);
   }
+  const res = await request(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const parsed = (await res.json()) as { products: BackendProduct[] };
+  return parsed.products.slice(0, count).map((product): Product => ({
+    id: product.id,
+    name: product.title,
+    category: product.category,
+    description: `${product.title} selected for ${payload.occasion} in a ${payload.style} style.`,
+    price: formatPrice(product.price),
+    color: payload.color_preference,
+    fabric: "Curated fabric",
+    occasion: payload.occasion,
+    store: product.brand,
+    buy_url: safeProductUrl(product),
+    image_url: safeImage(product),
+  }));
 }

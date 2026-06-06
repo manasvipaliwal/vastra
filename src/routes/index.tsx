@@ -1,24 +1,16 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+"use client";
+
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight, Sparkles, Wand2, Camera, Shirt } from "lucide-react";
 
-export const Route = createFileRoute("/")({
-  head: () => ({
-    meta: [
-      { title: "VastraAI — Your Personal AI Fashion Stylist" },
-      { name: "description", content: "Fashion tailored to your body, weather, and personality. AI-powered styling for every occasion." },
-    ],
-  }),
-  component: Landing,
-});
-
-function Landing() {
+export default function Landing() {
   return (
     <div className="min-h-screen bg-background overflow-x-hidden">
       {/* Nav */}
       <header className="fixed top-0 inset-x-0 z-30 glass border-b">
         <div className="max-w-7xl mx-auto h-16 px-6 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2">
+          <Link href="/" className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-full gradient-luxe" />
             <span className="font-display text-2xl tracking-wide">VastraAI</span>
           </Link>
@@ -28,8 +20,8 @@ function Landing() {
             <a href="#editorial" className="hover:text-foreground">Editorial</a>
           </nav>
           <div className="flex items-center gap-3">
-            <Link to="/auth" search={{ mode: "login" }} className="text-sm hover:opacity-70">Login</Link>
-            <Link to="/auth" search={{ mode: "signup" }} className="text-sm rounded-full bg-foreground text-background px-5 py-2 hover:opacity-90">Sign up</Link>
+            <Link href="/auth?mode=login" className="text-sm hover:opacity-70">Login</Link>
+            <Link href="/auth?mode=signup" className="text-sm rounded-full bg-foreground text-background px-5 py-2 hover:opacity-90">Sign up</Link>
           </div>
         </div>
       </header>
@@ -50,11 +42,11 @@ function Landing() {
               Fashion tailored to your body, weather, and personality. Curated outfits, real product picks, and editorial intelligence — all in one elegant assistant.
             </p>
             <div className="mt-10 flex flex-wrap gap-3">
-              <Link to="/auth" search={{ mode: "signup" }} className="group inline-flex items-center gap-2 rounded-full bg-foreground text-background px-7 py-3.5 text-sm font-medium hover:opacity-90 shadow-soft">
+              <Link href="/auth?mode=signup" className="group inline-flex items-center gap-2 rounded-full bg-foreground text-background px-7 py-3.5 text-sm font-medium hover:opacity-90 shadow-soft">
                 Get Started <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </Link>
-              <Link to="/auth" search={{ mode: "login" }} className="rounded-full border px-7 py-3.5 text-sm hover:bg-secondary">Login</Link>
-              <Link to="/auth" search={{ mode: "signup" }} className="rounded-full border px-7 py-3.5 text-sm hover:bg-secondary">Sign Up</Link>
+              <Link href="/auth?mode=login" className="rounded-full border px-7 py-3.5 text-sm hover:bg-secondary">Login</Link>
+              <Link href="/auth?mode=signup" className="rounded-full border px-7 py-3.5 text-sm hover:bg-secondary">Sign Up</Link>
             </div>
             <div className="mt-12 flex items-center gap-6 text-xs text-muted-foreground">
               <div><span className="block font-display text-2xl text-foreground">12k+</span>looks generated</div>
@@ -130,7 +122,7 @@ function Landing() {
       <section id="editorial" className="py-24 px-6">
         <div className="max-w-5xl mx-auto rounded-3xl gradient-luxe p-12 md:p-20 text-center shadow-elegant">
           <h2 className="font-display text-4xl md:text-6xl text-balance">Style is personal.<br/>Make yours intelligent.</h2>
-          <Link to="/auth" search={{ mode: "signup" }} className="mt-10 inline-flex items-center gap-2 rounded-full bg-foreground text-background px-8 py-4 text-sm">
+          <Link href="/auth?mode=signup" className="mt-10 inline-flex items-center gap-2 rounded-full bg-foreground text-background px-8 py-4 text-sm">
             Begin your atelier <ArrowRight className="w-4 h-4" />
           </Link>
         </div>

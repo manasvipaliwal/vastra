@@ -1,11 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+"use client";
+
 import { useState } from "react";
 import { AppShell } from "@/components/AppShell";
-
-export const Route = createFileRoute("/trends")({
-  head: () => ({ meta: [{ title: "Trends · VastraAI" }] }),
-  component: Trends,
-});
 
 const TABS = ["All","Streetwear","Ethnic","Formal","Casual","Luxury","Seasonal"];
 
@@ -24,7 +20,7 @@ const FEED: { tag: string; image: string; title: string }[] = [
   { tag: "Seasonal", title: "Autumn knits", image: "https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?w=800&q=80" },
 ];
 
-function Trends() {
+export default function Trends() {
   const [tab, setTab] = useState("All");
   const list = tab === "All" ? FEED : FEED.filter(f => f.tag === tab);
   return (
